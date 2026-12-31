@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from math import isfinite
 from typing import Any
 
 from .models import TideEvent, TideStation, TideType
@@ -30,7 +31,7 @@ def parse_stations(payload: Any) -> list[TideStation]:
 
         port_id = properties.get("CODP")
         name = properties.get("PORTO")
-        if not isinstance(port_id, int) or not isinstance(name, str):
+        if not isinstance(port_id, int) or isinstance(port_id, bool) or not isinstance(name, str) or not name.strip():
             continue
 
         geometry = feature.get("geometry")
@@ -76,7 +77,12 @@ def parse_tide_events(payload: Any) -> list[TideEvent]:
         height = item.get("height")
         date_string = item.get("date")
 
-        if not isinstance(tide, str) or height is None or not isinstance(date_string, str):
+        if (
+            not isinstance(tide, str)
+            or not isinstance(height, int | float | str)
+            or isinstance(height, bool)
+            or not isinstance(date_string, str)
+        ):
             continue
 
         tide_type: TideType | None = None
@@ -98,6 +104,9 @@ def parse_tide_events(payload: Any) -> list[TideEvent]:
                 continue
 
         if parsed_datetime is None:
+            # fromisoformat also accepts a date alone as midnight.
+            if "T" not in date_string.upper() and " " not in date_string:
+                continue
             try:
                 parsed_datetime = datetime.fromisoformat(date_string)
             except ValueError:
@@ -110,7 +119,10 @@ def parse_tide_events(payload: Any) -> list[TideEvent]:
 
         try:
             height_m = round(float(height), 2)
-        except TypeError, ValueError:
+        except OverflowError, ValueError:
+            continue
+
+        if not isfinite(height_m):
             continue
 
         events.append(
