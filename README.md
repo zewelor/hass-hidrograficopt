@@ -49,6 +49,11 @@ timezone selected by the frontend or user profile.
 For example, an HMAPI prediction of `2026-07-12 18:18:00` is `18:18 UTC` and
 is displayed as `19:18` in Madeira during WEST (UTC+1).
 
+## Known limitations
+
+- The service may omit forecasts for some stations or provide them late. A reachable service without a future prediction leaves the corresponding sensor unknown.
+- If all returned predictions are malformed, the sensors become unavailable until a valid refresh. A valid response with only moon phases leaves tide values unknown.
+
 ## Service
 
 ### `hidrograficopt.reload_data`

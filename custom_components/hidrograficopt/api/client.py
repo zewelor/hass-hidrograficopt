@@ -14,6 +14,27 @@ from .models import TideEvent, TideStation
 from .parsers import parse_stations, parse_tide_events
 
 
+def _is_moon_phase(row: object) -> bool:
+    """Distinguish lunar events from tide predictions missing their tide code."""
+    if not isinstance(row, dict) or row.get("tide") is not None or row.get("height") is not None:
+        return False
+
+    if row.get("moon") in ("LN", "QC", "LC", "QM"):
+        return True
+
+    # Also accept phase labels without a code.
+    return row.get("event") in (
+        "Lua Nova",
+        "Quarto Crescente",
+        "Lua Cheia",
+        "Quarto Minguante",
+        "New moon",
+        "First quarter",
+        "Full moon",
+        "Last quarter",
+    )
+
+
 class InstitutoHidrogrficoApiClientError(Exception):
     """Base exception for HMAPI client errors."""
 
@@ -56,7 +77,14 @@ class InstitutoHidrogrficoApiClient:
                 "period": period_days,
             },
         )
-        return parse_tide_events(payload)
+        if not isinstance(payload, list):
+            msg = "Tide forecast response must be a list"
+            raise InstitutoHidrogrficoApiClientDataError(msg)
+        events = parse_tide_events(payload)
+        if not events and not all(_is_moon_phase(row) for row in payload):
+            msg = "Tide forecast contains no valid events"
+            raise InstitutoHidrogrficoApiClientDataError(msg)
+        return events
 
     async def _api_get_json(
         self,
@@ -68,16 +96,13 @@ class InstitutoHidrogrficoApiClient:
         url = f"{HMAPI_BASE_URL}{endpoint}"
 
         try:
-            async with asyncio.timeout(15):
-                response = await self._session.get(url, params=params)
-
-            response.raise_for_status()
-
-            try:
-                return await response.json(content_type=None)
-            except (aiohttp.ContentTypeError, ValueError) as exception:
-                msg = f"Invalid JSON payload from HMAPI endpoint {endpoint}"
-                raise InstitutoHidrogrficoApiClientDataError(msg) from exception
+            async with asyncio.timeout(15), self._session.get(url, params=params) as response:
+                response.raise_for_status()
+                try:
+                    return await response.json(content_type=None)
+                except (aiohttp.ContentTypeError, ValueError) as exception:
+                    msg = f"Invalid JSON payload from HMAPI endpoint {endpoint}"
+                    raise InstitutoHidrogrficoApiClientDataError(msg) from exception
 
         except TimeoutError as exception:
             msg = f"Timeout while contacting HMAPI endpoint {endpoint}"
