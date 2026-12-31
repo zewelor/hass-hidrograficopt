@@ -4,6 +4,8 @@
 >
 > **Why two files?** This file is loaded automatically by GitHub Copilot. `AGENTS.md` serves non-Copilot agents (Claude Code, Cursor, etc.) who don't read this file. Some overlap is intentional. Path-specific `*.instructions.md` files provide detailed patterns per file type — avoid duplicating their content here.
 
+For shared skills, follow [Home Assistant agent skills](../AGENTS.md#home-assistant-agent-skills).
+
 ## Project Identity
 
 - **Domain:** `hidrograficopt`
@@ -69,13 +71,7 @@ Generate code that passes these checks on first run. As an AI agent, you should 
 
 **Important: Do NOT write tests unless explicitly requested.** Focus on implementing functionality. The developer decides when and if tests are needed.
 
-**Translation strategy:**
-
-- Business logic first, translations later
-- Update `en.json` only when asked or at major feature completion
-- NEVER update other language files automatically — extremely time-consuming
-- Ask before updating multiple translation files
-- Use placeholders in code (e.g., `"config.step.user.title"`) — functionality works without translations
+For translations and the technical Gold target, follow [AGENTS.md](../AGENTS.md).
 
 ## Research First
 

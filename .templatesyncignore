@@ -68,6 +68,12 @@ CLAUDE.md
 GEMINI.md
 .github/copilot-instructions.md
 
+# Keep plugin selection separate from blueprint hooks and permissions.
+.claude/settings.json
+.codex/config.toml
+.github/copilot/settings.json
+opencode.json
+
 # ── GitHub project settings ──────────────────────────────────
 # Ownership, funding, and other per-project settings
 .github/CODEOWNERS
