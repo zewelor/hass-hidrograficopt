@@ -9,12 +9,21 @@ from freezegun.api import FrozenDateTimeFactory
 import pytest
 
 from custom_components.hidrograficopt.const import CONF_PORT_ID, CONF_STATION_NAME, DOMAIN, HMAPI_BASE_URL
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_CLOSE, EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    ATTR_UNIT_OF_MEASUREMENT,
+    EVENT_HOMEASSISTANT_CLOSE,
+    EVENT_HOMEASSISTANT_STOP,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    UnitOfLength,
+)
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import update_coordinator
+from homeassistant.helpers import device_registry as dr, entity_registry as er, update_coordinator
 from homeassistant.setup import async_setup_component
+from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 
 from . import AiohttpClientMocker, MockConfigEntry, async_fire_time_changed, async_mock_service  # noqa: TID251
 
@@ -24,6 +33,55 @@ HIGH_TIME = "sensor.funchal_next_high_tide_time"
 HIGH_HEIGHT = "sensor.funchal_next_high_tide_height"
 LOW_TIME = "sensor.funchal_next_low_tide_time"
 LOW_HEIGHT = "sensor.funchal_next_low_tide_height"
+
+
+async def test_tide_entities_and_unload(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+    device_registry: dr.DeviceRegistry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Expose the expected station values and stop polling after unload."""
+    assert init_integration.state is ConfigEntryState.LOADED
+    assert hass.states.get(HIGH_TIME).state == "2026-07-12T11:00:00+00:00"
+    assert hass.states.get(LOW_TIME).state == "2026-07-12T17:00:00+00:00"
+    assert hass.states.get(HIGH_HEIGHT).state == "2.8"
+    assert hass.states.get(LOW_HEIGHT).state == "0.53"
+    for entity_id, key in ((HIGH_HEIGHT, "next_high_tide_height"), (LOW_HEIGHT, "next_low_tide_height")):
+        state = hass.states.get(entity_id)
+        assert state.attributes[ATTR_UNIT_OF_MEASUREMENT] == UnitOfLength.METERS
+        assert state.attributes["device_class"] == SensorDeviceClass.DISTANCE
+        assert "state_class" not in state.attributes
+        assert entity_registry.async_get(entity_id).unique_id == f"{init_integration.entry_id}_{key}"
+
+    status = hass.states.get(STATUS)
+    assert status.state == "rising"
+    assert status.attributes["events_count"] == 2
+    assert status.attributes["source_timezone"] == "UTC"
+    assert status.attributes["tides"][0] == {
+        "time": "2026-07-12T11:00:00+00:00",
+        "height": 2.8,
+        "type": "high",
+    }
+
+    entity = entity_registry.async_get(STATUS)
+    assert entity.unique_id == f"{init_integration.entry_id}_tide_status"
+    device = device_registry.async_get(entity.device_id)
+    assert device.identifiers == {(DOMAIN, init_integration.entry_id)}
+    assert device.serial_number == "112"
+    assert device.name == "Funchal"
+    assert device.entry_type is dr.DeviceEntryType.SERVICE
+
+    assert await hass.config_entries.async_unload(init_integration.entry_id)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(hours=2))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
+    assert aioclient_mock.call_count == 1
+    assert init_integration.state is ConfigEntryState.NOT_LOADED
 
 
 async def test_reload_without_loaded_entries(hass: HomeAssistant) -> None:
@@ -367,3 +425,31 @@ async def test_local_tide_change_cannot_mask_an_outage(
     assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
     assert hass.states.get(HIGH_HEIGHT).state == STATE_UNAVAILABLE
     assert aioclient_mock.call_count == 1
+
+
+async def test_height_units_on_us_customary_system(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    forecast: list[dict[str, str | float]],
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Keep meters by default and convert signed heights only on request."""
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    freezer.move_to("2026-07-12T10:00:00+00:00")
+    forecast[1]["height"] = -0.53
+    aioclient_mock.get(FORECAST_URL, json=forecast)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    for entity_id in (HIGH_HEIGHT, LOW_HEIGHT):
+        assert hass.states.get(entity_id).attributes[ATTR_UNIT_OF_MEASUREMENT] == UnitOfLength.METERS
+    assert hass.states.get(LOW_HEIGHT).state == "-0.53"
+
+    entity_registry.async_update_entity_options(LOW_HEIGHT, "sensor", {"unit_of_measurement": UnitOfLength.FEET})
+    await hass.async_block_till_done()
+    state = hass.states.get(LOW_HEIGHT)
+    assert state.attributes[ATTR_UNIT_OF_MEASUREMENT] == UnitOfLength.FEET
+    assert float(state.state) == pytest.approx(-1.738845)

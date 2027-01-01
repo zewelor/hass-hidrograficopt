@@ -1,0 +1,25 @@
+{
+  "entity": {
+    "sensor": {
+      "next_high_tide_time": {
+        "default": "mdi:arrow-up-bold-outline"
+      },
+      "next_high_tide_height": {
+        "default": "mdi:ruler"
+      },
+      "next_low_tide_time": {
+        "default": "mdi:arrow-down-bold-outline"
+      },
+      "next_low_tide_height": {
+        "default": "mdi:ruler"
+      },
+      "tide_status": {
+        "default": "mdi:waves",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      }
+    }
+  }
+}

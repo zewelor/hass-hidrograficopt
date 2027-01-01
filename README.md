@@ -13,13 +13,6 @@ Custom Home Assistant integration for Portuguese tide data from Instituto Hidrog
 
 - Config flow setup (no YAML required)
 - One tide station per config entry
-- Sensors for:
-  - Next high tide time
-  - Next high tide height
-  - Next low tide time
-  - Next low tide height
-  - Tide status (`rising`, `falling`, `unknown`)
-- `tide_status` sensor includes `tides` attributes with parsed tide events
 - Service `hidrograficopt.reload_data` for manual refresh
 
 ## Installation (HACS)
@@ -34,6 +27,31 @@ Custom Home Assistant integration for Portuguese tide data from Instituto Hidrog
 1. Go to Settings -> Devices & Services
 2. Add integration "Instituto Hidrográfico Integration"
 3. Select a tide station
+
+## Sensors
+
+| Sensor                | Value                                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Next high tide time   | Timestamp of the next predicted high tide                                                                                         |
+| Next high tide height | Predicted height in meters at that high tide                                                                                      |
+| Next low tide time    | Timestamp of the next predicted low tide                                                                                          |
+| Next low tide height  | Predicted height in meters at that low tide                                                                                       |
+| Tide status           | `rising` before a predicted high tide, `falling` before a predicted low tide, or `unknown` when no future prediction is available |
+
+Both height sensors predict future tides. After you upgrade, Home Assistant stops collecting new long-term
+statistics for these sensors. The upgrade leaves existing statistics intact. Regular state history continues
+under your Recorder settings with the same entity IDs. Heights default to meters, even on systems using
+US customary units. You can choose a different unit in each height sensor’s settings.
+If you already have long-term statistics, Home Assistant may report that a height sensor
+“no longer has a state class”. This is expected for a forecast. You can leave the old statistics in place.
+The warning may persist, and charts based only on long-term statistics stop at the upgrade.
+
+The tide status icon points up for a rising tide and down for a falling tide. Waves indicate an unknown direction.
+If you set a custom icon, it takes precedence. Home Assistant now displays the default icons for all five sensors
+without exposing them in the `icon` state attribute. Use the tide status sensor’s state in templates to check the direction.
+
+The tide status sensor also exposes the returned predictions as a `tides` attribute. Each item has `time`, `height`, and `type`.
+The timestamp includes its UTC offset. Heights are in meters and types are `high` or `low`.
 
 ## Options
 
