@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.0.0](https://github.com/zewelor/hass-hidrograficopt/compare/v1.0.4...v2.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* Existing entries can no longer be reconfigured to use another station.
+* The integration no longer offers a polling interval setting. Existing saved intervals still apply.
+* Height sensors stop generating long-term statistics and default icons are no longer exposed as state attributes.
+
+### Features
+
+* support configurable tide height units and dynamic icons ([8679fe2](https://github.com/zewelor/hass-hidrograficopt/commit/8679fe23b7b1cebf70ff02f9e2fb0eb91bd07fc3))
+
+
+### Bug Fixes
+
+* advance tide predictions between API polls ([9017f79](https://github.com/zewelor/hass-hidrograficopt/commit/9017f791f4bcd09d5c188228e7e2dec9e50669f3))
+* **api:** distinguish corrupt forecasts from moon-only responses ([56745c7](https://github.com/zewelor/hass-hidrograficopt/commit/56745c7c6aedd47830d03ce0be75becc77685000))
+* **api:** reject malformed tide predictions and station records ([bc77349](https://github.com/zewelor/hass-hidrograficopt/commit/bc77349385b334724436fe1b636519cd1d503c0e))
+* **diagnostics:** redact station details and handle missing runtime data ([f616a6c](https://github.com/zewelor/hass-hidrograficopt/commit/f616a6c8133f1f7300b85f51a579faa5d101b43b))
+* **gitignore:** track new hidrograficopt integration files ([69b3791](https://github.com/zewelor/hass-hidrograficopt/commit/69b3791ec9bce16f9c90e90b4ada020395550524))
+* preserve legacy stations and report invalid settings ([ddb922b](https://github.com/zewelor/hass-hidrograficopt/commit/ddb922be44f3231b24ae0fcc5ac3e9cc365b21ac))
+* report tide refresh failures across loaded stations ([cdd59ee](https://github.com/zewelor/hass-hidrograficopt/commit/cdd59eeebeb9b0626bd0c991c07b237fc6303e26))
+
+
+### Code Refactoring
+
+* keep each station tied to its config entry ([1ac3ca9](https://github.com/zewelor/hass-hidrograficopt/commit/1ac3ca932c3f7f950553611891d6ddff0aefd47e))
+* retire the custom polling interval option ([b45e47d](https://github.com/zewelor/hass-hidrograficopt/commit/b45e47d8d79fc7792b3b32e6a40ed358dbf8b246))
+
 ## [1.0.4](https://github.com/zewelor/hass-hidrograficopt/compare/v1.0.3...v1.0.4) (2026-07-11)
 
 
