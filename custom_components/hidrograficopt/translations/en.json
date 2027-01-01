@@ -62,7 +62,28 @@
       }
     }
   },
+  "services": {
+    "reload_data": {
+      "name": "Reload tide data",
+      "description": "Refresh predictions for all loaded tide stations."
+    }
+  },
   "exceptions": {
+    "unexpected_reload_data": {
+      "message": "Reload tide data refreshes all loaded stations. Remove the target and any action data, then try again."
+    },
+    "no_loaded_stations": {
+      "message": "Set up a tide station or wait for an existing station to finish loading."
+    },
+    "reload_failed": {
+      "message": "Couldn't refresh the tide predictions for {station}. Check the integration logs and try again."
+    },
+    "poll_cannot_connect": {
+      "message": "Couldn't reach Instituto Hidrográfico to fetch tide predictions."
+    },
+    "poll_invalid_response": {
+      "message": "Instituto Hidrográfico returned an invalid tide forecast response."
+    },
     "poll_invalid_station": {
       "message": "This entry is missing valid tide station details. Add the station as a new entry."
     }

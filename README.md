@@ -57,17 +57,18 @@ is displayed as `19:18` in Madeira during WEST (UTC+1).
 - The service may omit forecasts for some stations or provide them late. A reachable service without a future prediction leaves the corresponding sensor unknown.
 - If all returned predictions are malformed, the sensors become unavailable until a valid refresh. A valid response with only moon phases leaves tide values unknown.
 
-## Service
+## Manual refresh
 
-### `hidrograficopt.reload_data`
-
-Forces coordinator refresh for all configured stations.
-
-Example:
+`hidrograficopt.reload_data` refreshes all loaded stations. It takes no fields or targets. In **Developer tools → Actions**, select **Reload tide data**.
 
 ```yaml
-service: hidrograficopt.reload_data
+action: hidrograficopt.reload_data
 ```
+
+If you request a response, the action returns `status: ok` and `results` keyed by config entry ID.
+Each result contains `status`, `entry_id`, `timestamp`, `duration_ms`, and `last_update_success`.
+Targets and extra fields are rejected before any station is refreshed.
+A refresh failure or the absence of a loaded station produces an action error.
 
 ## Data source
 

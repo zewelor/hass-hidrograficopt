@@ -28,6 +28,7 @@ from .service_actions import async_setup_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.typing import ConfigType
 
     from .data import InstitutoHidrogrficoConfigEntry
 
@@ -37,8 +38,8 @@ CURRENT_CONFIG_VERSION = 4
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Set up the integration from YAML (service registration only)."""
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up integration-wide actions."""
     await async_setup_services(hass)
     return True
 

@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from custom_components.hidrograficopt.api import InstitutoHidrogrficoApiClientError, TideDirection, TideEvent, TideType
-from custom_components.hidrograficopt.const import CONF_PORT_ID, CONF_STATION_NAME, DEFAULT_PERIOD_DAYS
+from custom_components.hidrograficopt.api import (
+    InstitutoHidrogrficoApiClientCommunicationError,
+    InstitutoHidrogrficoApiClientDataError,
+    TideDirection,
+    TideEvent,
+    TideType,
+)
+from custom_components.hidrograficopt.const import CONF_PORT_ID, CONF_STATION_NAME, DEFAULT_PERIOD_DAYS, DOMAIN
+from homeassistant.helpers import update_coordinator
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -48,8 +55,16 @@ class InstitutoHidrogrficoDataUpdateCoordinator(DataUpdateCoordinator[dict[str, 
         except (KeyError, TypeError, ValueError) as exception:
             msg = f"Invalid config entry data: {exception}"
             raise UpdateFailed(msg) from exception
-        except InstitutoHidrogrficoApiClientError as exception:
-            raise UpdateFailed(str(exception)) from exception
+        except InstitutoHidrogrficoApiClientCommunicationError as exception:
+            # The minimum HA version only has the generic update error.
+            unreachable = getattr(update_coordinator, "UpdateFailedUnreachable", UpdateFailed)
+            raise unreachable(
+                str(exception),
+                translation_domain=DOMAIN,
+                translation_key="poll_cannot_connect",
+            ) from exception
+        except InstitutoHidrogrficoApiClientDataError as exception:
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="poll_invalid_response") from exception
         return data
 
 

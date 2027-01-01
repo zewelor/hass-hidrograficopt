@@ -108,5 +108,9 @@ class InstitutoHidrogrficoApiClient:
             msg = f"Timeout while contacting HMAPI endpoint {endpoint}"
             raise InstitutoHidrogrficoApiClientCommunicationError(msg) from exception
         except (aiohttp.ClientError, socket.gaierror) as exception:
-            msg = f"Communication error for HMAPI endpoint {endpoint}: {exception}"
+            # The raw exception can include a request URL with the station ID.
+            detail = type(exception).__name__
+            if isinstance(exception, aiohttp.ClientResponseError) and exception.status:
+                detail = f"HTTP {exception.status}"
+            msg = f"Communication error for HMAPI endpoint {endpoint}: {detail}"
             raise InstitutoHidrogrficoApiClientCommunicationError(msg) from exception
