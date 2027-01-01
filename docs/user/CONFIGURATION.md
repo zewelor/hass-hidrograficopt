@@ -4,7 +4,7 @@
 
 ## Initial setup fields
 
-- `port_id` (selected station or manual numeric value)
+**Station** selects a tide prediction port by name and numeric station ID. To track another port, use **Settings → Devices & services → Add integration** to create a separate station entry. Each port has its own sensors and history.
 
 Home Assistant polls new stations every 60 minutes by default. The integration no longer offers an interval setting.
 Existing stations keep their saved interval of 5–360 whole minutes. Invalid values fall back to 60 minutes without changing the saved entry.

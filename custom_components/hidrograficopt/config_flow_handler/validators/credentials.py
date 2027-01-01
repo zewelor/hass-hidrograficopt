@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from custom_components.hidrograficopt.api import InstitutoHidrogrficoApiClient, InstitutoHidrogrficoApiClientDataError
 from custom_components.hidrograficopt.const import DEFAULT_PERIOD_DAYS
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 async def validate_port_id(hass: HomeAssistant, port_id: int) -> None:
     """Validate whether station id returns tide data."""
-    client = InstitutoHidrogrficoApiClient(async_create_clientsession(hass))
+    client = InstitutoHidrogrficoApiClient(async_get_clientsession(hass))
     events = await client.async_get_tide_events(
         port_id=port_id,
         period_days=DEFAULT_PERIOD_DAYS,

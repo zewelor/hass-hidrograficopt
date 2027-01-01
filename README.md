@@ -15,18 +15,19 @@ Custom Home Assistant integration for Portuguese tide data from Instituto Hidrog
 - One tide station per config entry
 - Service `hidrograficopt.reload_data` for manual refresh
 
-## Installation (HACS)
+## Installation and setup
 
-1. Open HACS -> Integrations -> Custom repositories
-2. Add `https://github.com/zewelor/hass-hidrograficopt` as `Integration`
-3. Install "Instituto Hidrográfico Integration"
-4. Restart Home Assistant
+You need Home Assistant 2026.6 or later, HACS, and internet access from Home Assistant to `www.hidrografico.pt`.
 
-## Configuration
+1. In HACS, open **Custom repositories** from the menu.
+2. Add `https://github.com/zewelor/hass-hidrograficopt` as an integration.
+3. Download **Instituto Hidrográfico Integration**, then restart Home Assistant.
+4. Go to **Settings → Devices & services → Add integration** and select **Instituto Hidrográfico Integration**.
+5. In **Station**, select the port whose predictions you want. The list shows each port's name and numeric station ID.
+6. Repeat for any additional stations.
 
-1. Go to Settings -> Devices & Services
-2. Add integration "Instituto Hidrográfico Integration"
-3. Select a tide station
+Each entry stays linked to its original station. Add another station using **Add integration**.
+Its sensors start their own history. Keep the original entry if you want to continue collecting its history.
 
 ## Sensors
 

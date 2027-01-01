@@ -6,26 +6,19 @@
         "description": "Select a tide station (port). This is an unofficial, community integration.",
         "data": {
           "port_id": "Station"
-        }
-      },
-      "reconfigure": {
-        "title": "Reconfigure Station",
-        "description": "Choose a different tide station for this entry.",
-        "data": {
-          "port_id": "Station"
+        },
+        "data_description": {
+          "port_id": "Choose the port whose tide predictions to use."
         }
       }
     },
     "error": {
-      "connection": "Unable to connect to HMAPI.",
-      "invalid_port": "Selected station is invalid or returned no tide events.",
-      "already_configured": "This station is already configured."
+      "connection": "Couldn't reach Instituto Hidrográfico. Check your internet connection and try again.",
+      "invalid_port": "This station returned no tide predictions or an invalid response. Choose another station or try again later.",
+      "no_stations": "Instituto Hidrográfico returned no station list. Try again later."
     },
     "abort": {
-      "already_configured": "This station is already configured.",
-      "cannot_connect": "Unable to connect to HMAPI.",
-      "no_stations": "No stations are currently available from HMAPI.",
-      "reconfigure_successful": "Reconfiguration successful."
+      "already_configured": "This station is already configured."
     }
   },
   "entity": {
