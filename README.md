@@ -53,13 +53,14 @@ without exposing them in the `icon` state attribute. Use the tide status sensor�
 The tide status sensor also exposes the returned predictions as a `tides` attribute. Each item has `time`, `height`, and `type`.
 The timestamp includes its UTC offset. Heights are in meters and types are `high` or `low`.
 
-## Options
+## Data updates
 
-- Update interval in minutes (default: 60)
-
-Existing entries keep their saved polling interval of 5–360 whole minutes.
+Home Assistant requests up to seven days of predictions at setup. By default, it refreshes new stations hourly.
+The integration no longer offers an interval setting. Existing stations keep their saved interval of 5–360 whole minutes.
 If the saved option is invalid, the integration uses 60 minutes and leaves the station and its history in place.
 
+For a custom schedule, disable polling for the station in Home Assistant's system options.
+Create an automation that calls `homeassistant.update_entity` on one of the station's sensors at the times you choose.
 At a predicted high or low tide, the sensors switch to the next event using the downloaded forecast. This does not trigger a network request.
 
 ## Time handling

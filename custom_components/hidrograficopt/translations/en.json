@@ -28,16 +28,6 @@
       "reconfigure_successful": "Reconfiguration successful."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Integration Options",
-        "data": {
-          "update_interval_minutes": "Update interval (minutes)"
-        }
-      }
-    }
-  },
   "entity": {
     "sensor": {
       "next_high_tide_time": {

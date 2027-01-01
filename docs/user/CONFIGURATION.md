@@ -6,11 +6,10 @@
 
 - `port_id` (selected station or manual numeric value)
 
-## Options flow
+Home Assistant polls new stations every 60 minutes by default. The integration no longer offers an interval setting.
+Existing stations keep their saved interval of 5–360 whole minutes. Invalid values fall back to 60 minutes without changing the saved entry.
 
-- `update_interval_minutes`
-  - Default: `60`
-  - Range: `5` to `360`
+For a custom schedule, disable polling in the station's system options and use an automation to call `homeassistant.update_entity` on one of its sensors.
 
 ## Tide times
 

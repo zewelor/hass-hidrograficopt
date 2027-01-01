@@ -18,7 +18,6 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 if TYPE_CHECKING:
     from custom_components.hidrograficopt.api import TideStation
-    from custom_components.hidrograficopt.config_flow_handler.options_flow import InstitutoHidrogrficoOptionsFlow
 
 
 class InstitutoHidrogrficoConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
@@ -29,18 +28,6 @@ class InstitutoHidrogrficoConfigFlowHandler(config_entries.ConfigFlow, domain=DO
     def __init__(self) -> None:
         """Initialize config flow handler."""
         self._stations: list[TideStation] = []
-
-    @staticmethod
-    def async_get_options_flow(
-        config_entry: config_entries.ConfigEntry,
-    ) -> InstitutoHidrogrficoOptionsFlow:
-        """Return options flow handler."""
-        del config_entry
-        from custom_components.hidrograficopt.config_flow_handler.options_flow import (  # noqa: PLC0415
-            InstitutoHidrogrficoOptionsFlow,
-        )
-
-        return InstitutoHidrogrficoOptionsFlow()
 
     async def async_step_user(
         self,

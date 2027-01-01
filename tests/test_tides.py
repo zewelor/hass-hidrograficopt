@@ -8,7 +8,13 @@ from pathlib import Path
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 
-from custom_components.hidrograficopt.const import CONF_PORT_ID, CONF_STATION_NAME, DOMAIN, HMAPI_BASE_URL
+from custom_components.hidrograficopt.const import (
+    CONF_PORT_ID,
+    CONF_STATION_NAME,
+    CONF_UPDATE_INTERVAL_MINUTES,
+    DOMAIN,
+    HMAPI_BASE_URL,
+)
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
@@ -270,6 +276,42 @@ async def test_missing_upcoming_tides_clear_old_values(
     assert hass.states.get(LOW_TIME).state == STATE_UNKNOWN
     assert hass.states.get(LOW_HEIGHT).state == STATE_UNKNOWN
     assert hass.states.get(STATUS).state == STATE_UNKNOWN
+
+
+async def test_legacy_polling_interval_still_applies(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    forecast: list[dict[str, str | float]],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Use a saved 30-minute interval alongside a new entry's 60-minute interval."""
+    legacy_entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=4,
+        title="Porto",
+        unique_id="113",
+        data={CONF_PORT_ID: 113, CONF_STATION_NAME: "Porto"},
+        options={CONF_UPDATE_INTERVAL_MINUTES: 30},
+    )
+    legacy_entry.add_to_hass(hass)
+    aioclient_mock.get(FORECAST_URL, json=forecast, params={"portID": 113, "period": 7})
+    assert await hass.config_entries.async_setup(legacy_entry.entry_id)
+    await hass.async_block_till_done()
+    assert init_integration.options == {}
+    assert not init_integration.supports_options
+
+    aioclient_mock.mock_calls.clear()
+    freezer.tick(timedelta(minutes=31))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert [call[1].query["portID"] for call in aioclient_mock.mock_calls] == ["113"]
+
+    aioclient_mock.mock_calls.clear()
+    freezer.tick(timedelta(minutes=30))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert {call[1].query["portID"] for call in aioclient_mock.mock_calls} == {"112", "113"}
 
 
 async def test_reload_refreshes_other_stations_when_one_fails(
