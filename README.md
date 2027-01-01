@@ -39,6 +39,9 @@ Custom Home Assistant integration for Portuguese tide data from Instituto Hidrog
 
 - Update interval in minutes (default: 60)
 
+Existing entries keep their saved polling interval of 5–360 whole minutes.
+If the saved option is invalid, the integration uses 60 minutes and leaves the station and its history in place.
+
 ## Time handling
 
 HMAPI tide predictions are published in Fuso 0 (UTC), without an explicit
@@ -75,7 +78,8 @@ service: hidrograficopt.reload_data
 ## Breaking change notice
 
 This repository was migrated from a template/demo integration to a real tide integration.
-Existing template config entries are not migrated automatically and should be removed/re-added.
+For an invalid saved station, open **Settings → System → Repairs**. If you need its history, restore a backup before removing any entry.
+Template entries with no valid station need to be removed and set up again.
 
 ### 1.0.0 breaking changes
 

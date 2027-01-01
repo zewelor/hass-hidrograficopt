@@ -61,5 +61,16 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "poll_invalid_station": {
+      "message": "This entry is missing valid tide station details. Add the station as a new entry."
+    }
+  },
+  "issues": {
+    "invalid_station": {
+      "title": "Check the saved tide station for {entry_title}",
+      "description": "The saved settings do not identify a usable station. Restore a backup if you need to keep its history. Otherwise, remove the affected entry under Devices & services, add the correct station and check any automations that used the old sensors."
+    }
   }
 }
