@@ -1,19 +1,13 @@
 # Instituto Hidrográfico Integration
 
-Custom Home Assistant integration for Portuguese tide data from Instituto Hidrográfico HMAPI.
+This unofficial Home Assistant integration reads public tide predictions from [Instituto Hidrográfico](https://www.hidrografico.pt/).
+Each configured port appears as a device with sensors for the next high and low tides and the current predicted tide direction.
 
-## Disclaimer
+## Supported stations
 
-- This is an unofficial, community-maintained integration.
-- It is not affiliated with, endorsed by, or supported by Instituto Hidrográfico.
-- Tide data is fetched from public HMAPI endpoints and may change, be delayed, or be temporarily unavailable.
-- Do not use this integration as the sole source for navigation safety or other safety-critical decisions.
-
-## Features
-
-- Config flow setup (no YAML required)
-- One tide station per config entry
-- Service `hidrograficopt.reload_data` for manual refresh
+You can add any port listed by Instituto Hidrográfico's HMAPI that returns tide predictions.
+The integration supports multiple ports, with one entry per port and no physical device required.
+See the [HMAPI technical notes](docs/development/HMAPI.md) for the upstream format and time reference.
 
 ## Installation and setup
 
@@ -64,20 +58,8 @@ For a custom schedule, disable polling for the station in Home Assistant's syste
 Create an automation that calls `homeassistant.update_entity` on one of the station's sensors at the times you choose.
 At a predicted high or low tide, the sensors switch to the next event using the downloaded forecast. This does not trigger a network request.
 
-## Time handling
-
-HMAPI tide predictions are published in Fuso 0 (UTC), without an explicit
-offset in the response. The integration interprets these timestamps as UTC and
-returns timezone-aware timestamp sensors. Home Assistant converts them to the
-timezone selected by the frontend or user profile.
-
-For example, an HMAPI prediction of `2026-07-12 18:18:00` is `18:18 UTC` and
-is displayed as `19:18` in Madeira during WEST (UTC+1).
-
-## Known limitations
-
-- The service may omit forecasts for some stations or provide them late. A reachable service without a future prediction leaves the corresponding sensor unknown.
-- If all returned predictions are malformed, the sensors become unavailable until a valid refresh. A valid response with only moon phases leaves tide values unknown.
+Instituto Hidrográfico publishes predictions in Fuso 0, or UTC. Home Assistant stores timestamps in UTC and displays them in your selected time zone.
+For example, `18:18 UTC` appears as `19:18` in Madeira during summer time.
 
 ## Manual refresh
 
@@ -130,20 +112,28 @@ actions:
         {{ as_local(as_datetime(states('sensor.funchal_next_high_tide_time'))).strftime('%H:%M') }}.
 ```
 
-## Data source
+## Known limitations
 
-- HMAPI base: `https://www.hidrografico.pt/hmapi`
-- Internal API notes: `docs/development/HMAPI.md`
-- Repository icon (`icon.png`) is prepared from the official IH logo asset.
+- The sensors display published predictions. Weather and sea conditions can affect actual tide levels.
+- The service may omit forecasts for some stations or provide them late. A reachable service without a future prediction leaves the corresponding sensor unknown.
+- If all returned predictions are malformed, the sensors become unavailable until a valid refresh. A valid response with only moon phases leaves tide values unknown.
+- The integration is community-maintained. Use official tide information and appropriate local guidance for navigation and other safety-critical decisions.
 
-## Breaking change notice
+## Troubleshooting
 
-This repository was migrated from a template/demo integration to a real tide integration.
-For an invalid saved station, open **Settings → System → Repairs**. If you need its history, restore a backup before removing any entry.
-Template entries with no valid station need to be removed and set up again.
+- **The station list won't load.** Check Home Assistant's internet access and try again from the setup form.
+- **The selected station returned no predictions.** Check the station on the Instituto Hidrográfico website or choose another port while data is missing.
+- **Every sensor for a station is unavailable.** Check **Settings → System → Logs** and the station's status in **Settings → Devices & services**.
+  If Home Assistant is retrying setup, wait for the next attempt. **Reload tide data** only refreshes stations that have finished setup.
+  If the station is loaded, run that action or wait for the next scheduled update.
+- **A tide time seems off by one hour.** Check your Home Assistant profile time zone. Raw prediction timestamps remain in UTC.
+- **The saved station is invalid.** Open **Settings → System → Repairs**. If you need its history, restore a backup before removing any entry.
+  Remove any old template entry with no valid station and add the station again.
 
-### 1.0.0 breaking changes
+## Removing the integration
 
-- Removed template-only internal modules and compatibility wrappers
-- Config flow no longer falls back to manual port ID entry when station list cannot be fetched
-- `hidrograficopt.reload_data` now raises Home Assistant exceptions on failure instead of returning error payloads
+1. In **Settings → Devices & services**, open the station entry's menu and select **Delete**. Repeat for each station.
+2. In HACS, open the repository's menu and select **Remove**.
+3. Restart Home Assistant to unload the integration and its **Reload tide data** action.
+
+There is no Instituto Hidrográfico account to unlink.
