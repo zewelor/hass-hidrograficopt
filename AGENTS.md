@@ -60,6 +60,39 @@ If you're using GitHub Copilot, path-specific instructions in `.github/instructi
 - **Gemini:** See [`GEMINI.md`](GEMINI.md) (pointer to this file)
 - **GitHub Copilot:** See [`.github/copilot-instructions.md`](.github/copilot-instructions.md) (compact version of this file)
 
+## Home Assistant agent skills
+
+Use the relevant [HA Custom Integration skills](https://github.com/jpawlowski/ha-custom-integration-skills/tree/v1/plugins)
+alongside this project's instructions. Project validation scripts and approval rules take precedence.
+Check plugin examples against the minimum Home Assistant version in `hacs.json`. Keep the boolean return values
+for setup, unload and migration. Use the `pytest-homeassistant-custom-component` fixtures in `requirements_test.txt`.
+
+| Task                                               | Plugin         | Skill                                                                              |
+| -------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------- |
+| Entities, actions, config flows and manifests      | `haci-build`   | `haci-entity-platform`, `haci-service-action`, `haci-config-flow`                  |
+| Coordinator, API client and diagnostics            | `haci-build`   | `haci-coordinator-debug`                                                           |
+| Translations and user-facing behavior              | `haci-build`   | `haci-translations`, `haci-user-experience`                                        |
+| Tests, deprecations, migrations and quality audits | `haci-quality` | `haci-testing`, `haci-modern-apis`, `haci-breaking-changes`, `haci-quality-review` |
+| Clarifying requirements and planning               | `haci-plan`    | `haci-grill`, `haci-planning`                                                      |
+| Reviewing changes                                  | `haci-review`  | `haci-change-review`                                                               |
+| Marketplace listing                                | `haci-publish` | `haci-marketplace`                                                                 |
+
+The four clients follow the moving `v1` tag in `.codex/config.toml`, `.claude/settings.json`,
+`.github/copilot/settings.json` and `opencode.json`. Keep these settings aligned when changing versions or plugins.
+`haci-triage` is opt-in. A skill never grants permission to publish, merge or change an installation.
+
+In a trusted checkout, refresh Codex with `codex plugin marketplace upgrade ha-custom-integration-skills` and
+start a new session. Codex lists plugin skills as `haci-quality:haci-testing`, for example.
+
+Copilot installs enabled plugins in a trusted folder. In local Claude Code, check `/plugin` for missing plugins.
+With approval, run `claude plugin install <plugin>@ha-custom-integration-skills --scope project` for each missing
+plugin in this clone, then run `/reload-plugins` or restart. Claude Code cloud needs separate setup.
+OpenCode needs network access to load the catalogs at startup.
+If a plugin is unavailable, report the gap and follow local instructions. For an enabled plugin, the linked
+`v1` sources also contain `<plugin>/skills/<skill>/SKILL.md` and its references. Respect disabled plugins.
+
+For local starts and logs use the instructions above. For releases follow [the release guide](docs/development/RELEASE.md).
+
 ## Working With Developers
 
 **For workflow basics (small changes, translations, tests, session management):** See `.github/copilot-instructions.md` for quick-reference guidance.
@@ -95,7 +128,7 @@ Template sync is manual-only. `.github/workflows/template-sync.yml` must keep `w
 Manual sync procedure:
 
 1. Start from a clean branch off `origin/main`.
-2. Run the template-sync workflow manually or compare against `jpawlowski/hacs.integration_blueprint`.
+2. Run the template-sync workflow manually or compare against `jpawlowski/ha-integration-blueprint`.
 3. Review the full diff before merging or porting anything. Pay special attention to `.templatesyncignore`, `.markdownlint.json`, `.pre-commit-config.yaml`, `pyproject.toml`, `requirements_test.txt`, `script/setup/bootstrap`, workflows, lockfiles, and `.github/dependabot.yml`.
 4. Reject template changes that remove repo-owned ignore entries, reintroduce Dependabot, downgrade the Home Assistant release train, or overwrite local bootstrap behavior.
 5. For files listed in `.templatesyncignore`, manually port only intentional upstream changes into the local file.
@@ -154,17 +187,16 @@ See `.github/copilot-instructions.md` for commit message examples and context mo
 3. Consider protocol: Simple REST → aiohttp; Complex OAuth2 → library; Standard (MQTT) → industry library
 4. Document decision in `docs/development/DECISIONS.md`
 
-**Quality Scale expectations:**
+**Technical Gold target for this custom integration.** Keep `quality_scale.yaml` beside the manifest.
+Use [current rules](https://contributors.home-assistant.io/core/quality-scale/rules/), explain exemptions and
+mark missing evidence `todo`. Leave the Core tier out of the manifest. Run `script/check` and `script/test --cov`.
+Check >95% in each module and 100% in flows (including handlers) and diagnostics. Verify retries and unique IDs.
+Retest the minimum and stable HA on HA upgrades.
 
-As an AI agent, **aim for Silver or Gold Quality Scale** when generating code:
-
-- ✅ **Always implement:** Type hints, async patterns, proper error handling, service registration in `async_setup()`, diagnostics with `async_redact_data()`, device info
-- 🎯 **When applicable:** Config flow with validation, reauth flow, discovery support, repair flows
-- 📋 **Can defer:** Multiple config entries, advanced discovery, YAML import, extensive test coverage
-
-**Developer expectation:** Generate production-ready code. Implement HA standards with reasonable effort.
-
-**Other flexibility:** Discovery can be added later; breaking changes allowed with documentation; experimental features acceptable.
+Start with HACI. For specific questions read only the relevant [Core skill](https://github.com/home-assistant/core/tree/dev/.claude/skills)
+and references. Use `ha-integration-knowledge` for patterns, `ha-quality-scale-verify` for rule evidence,
+`ha-review` for diffs against the actual base and `ha-pr-reviewer` for read-only review of real PRs.
+Adapt Core paths and commands to `custom_components/`, `tests/` and project scripts. Verify APIs at our minimum.
 
 ## Code Style and Quality
 
@@ -266,14 +298,6 @@ All entities should provide consistent device info via the base entity class (ma
 
 **Rule:** Hub vs Service/Device is defined by nature: Hub = gateway to multiple devices/services; Service/Device = one per config entry.
 
-**quality_scale:**
-
-- Required for Core integrations (minimum `bronze`)
-- Optional for custom integrations (not displayed in HA UI)
-- Levels: `bronze`, `silver`, `gold`, `platinum`, `internal`
-- If included, serves as self-documentation of code quality goals
-- See [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale)
-
 **iot_class:**
 
 - `cloud_polling`, `cloud_push`, `local_polling`, `local_push`, `assumed_state`, `calculated`
@@ -329,7 +353,8 @@ python3 -m script.scaffold config_flow_oauth2     # OAuth2 flow
 **Config flow:**
 
 - Implement in `config_flow_handler/` package
-- Support user setup, discovery, reauth, reconfigure
+- Keep one entry per station. Add another port as a new entry to preserve history.
+- Use the 60-minute default for new entries and preserve saved polling intervals.
 - Always set unique_id for discovered entries
 
 See `.github/instructions/config_flow.instructions.md` for comprehensive patterns.
@@ -359,12 +384,10 @@ See `.github/instructions/coordinator.instructions.md` and `.github/instructions
 
 See `.github/instructions/entities.instructions.md` for entity patterns.
 
-**Repairs:**
+**Repairs**
 
-- Create `repairs.py` in integration root (Gold Quality Scale)
-- Use `async_create_issue()` with severity levels (WARNING, ERROR, CRITICAL)
-- Implement `RepairsFlow` for guided user fixes
-- Delete issues after successful repair
+Report problems the user can fix. Clear issues on recovery or permanent removal and keep unresolved issues
+across reloads. Add `repairs.py` when a guided fix is available.
 
 See `.github/instructions/repairs.instructions.md` for comprehensive patterns.
 
@@ -540,13 +563,10 @@ See `.github/instructions/tests.instructions.md` for comprehensive testing patte
 
 **Important: Do NOT create or modify tests unless explicitly requested.** Focus on implementing functionality. The developer decides when and if tests are needed.
 
-**Translation strategy:**
+**Translations**
 
-- Use placeholders in code (e.g., `"config.step.user.title"`) - functionality works without translations
-- Update `en.json` only when asked or at major feature completion
-- NEVER update other language files automatically - extremely time-consuming
-- Ask before updating multiple translation files
-- Priority: Business logic first, translations later
+Update `translations/en.json` when requested or at feature completion. Verify that each new UI key resolves.
+Ask before changing multiple translation files or another language.
 
 See `.github/copilot-instructions.md` for detailed workflow guidance.
 
@@ -598,7 +618,7 @@ See `.github/copilot-instructions.md` for detailed workflow guidance.
 ## Additional Resources
 
 - [Home Assistant Developer Docs](https://developers.home-assistant.io/) - Primary reference
-- [Integration Quality Scale](https://developers.home-assistant.io/docs/integration_quality_scale_index)
+- [Integration Quality Scale](https://contributors.home-assistant.io/core/quality-scale/rules/)
 - [Architecture Docs](https://developers.home-assistant.io/docs/architecture_index)
 - `docs/development/HMAPI.md` - Verified HMAPI endpoints, payload shape, quirks, and validation commands
 - [Ruff Rules](https://docs.astral.sh/ruff/rules/) - Linter documentation

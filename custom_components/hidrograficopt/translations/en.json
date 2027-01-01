@@ -6,36 +6,19 @@
         "description": "Select a tide station (port). This is an unofficial, community integration.",
         "data": {
           "port_id": "Station"
-        }
-      },
-      "reconfigure": {
-        "title": "Reconfigure Station",
-        "description": "Choose a different tide station for this entry.",
-        "data": {
-          "port_id": "Station"
+        },
+        "data_description": {
+          "port_id": "Choose the port whose tide predictions to use."
         }
       }
     },
     "error": {
-      "connection": "Unable to connect to HMAPI.",
-      "invalid_port": "Selected station is invalid or returned no tide events.",
-      "already_configured": "This station is already configured."
+      "connection": "Couldn't reach Instituto Hidrográfico. Check your internet connection and try again.",
+      "invalid_port": "This station returned no tide predictions or an invalid response. Choose another station or try again later.",
+      "no_stations": "Instituto Hidrográfico returned no station list. Try again later."
     },
     "abort": {
-      "already_configured": "This station is already configured.",
-      "cannot_connect": "Unable to connect to HMAPI.",
-      "no_stations": "No stations are currently available from HMAPI.",
-      "reconfigure_successful": "Reconfiguration successful."
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Integration Options",
-        "data": {
-          "update_interval_minutes": "Update interval (minutes)"
-        }
-      }
+      "already_configured": "This station is already configured."
     }
   },
   "entity": {
@@ -60,6 +43,38 @@
           "unknown": "Unknown"
         }
       }
+    }
+  },
+  "services": {
+    "reload_data": {
+      "name": "Reload tide data",
+      "description": "Refresh predictions for all loaded tide stations."
+    }
+  },
+  "exceptions": {
+    "unexpected_reload_data": {
+      "message": "Reload tide data refreshes all loaded stations. Remove the target and any action data, then try again."
+    },
+    "no_loaded_stations": {
+      "message": "Set up a tide station or wait for an existing station to finish loading."
+    },
+    "reload_failed": {
+      "message": "Couldn't refresh the tide predictions for {station}. Check the integration logs and try again."
+    },
+    "poll_cannot_connect": {
+      "message": "Couldn't reach Instituto Hidrográfico to fetch tide predictions."
+    },
+    "poll_invalid_response": {
+      "message": "Instituto Hidrográfico returned an invalid tide forecast response."
+    },
+    "poll_invalid_station": {
+      "message": "This entry is missing valid tide station details. Add the station as a new entry."
+    }
+  },
+  "issues": {
+    "invalid_station": {
+      "title": "Check the saved tide station for {entry_title}",
+      "description": "The saved settings do not identify a usable station. Restore a backup if you need to keep its history. Otherwise, remove the affected entry under Devices & services, add the correct station and check any automations that used the old sensors."
     }
   }
 }

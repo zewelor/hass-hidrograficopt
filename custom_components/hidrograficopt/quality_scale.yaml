@@ -1,0 +1,97 @@
+# Technical self-assessment for a custom integration. No Home Assistant tier is claimed.
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling: done
+  brands:
+    status: done
+    comment: The custom integration ships its icon in the local brand directory supported by Home Assistant.
+  common-modules:
+    status: done
+    comment: The shared modules are Python packages with public imports under their conventional names.
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency:
+    status: exempt
+    comment: >-
+      The client is part of this integration. No separate third-party package is required by the manifest.
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: This integration provides no device conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: Only built-in Home Assistant triggers are used.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: No editable options remain. Existing polling intervals are still honored.
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: The public HMAPI service requires no authentication.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: The remote HTTPS service does not advertise an instance on the local network.
+  discovery-update-info:
+    status: exempt
+    comment: There is no discovery event or configurable network address to update.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices:
+    status: exempt
+    comment: The integration connects to a web service, not individual hardware models.
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: Each entry represents one fixed service and has no discoverable child devices.
+  entity-category:
+    status: exempt
+    comment: All sensors expose primary service data. There are no configuration or diagnostic entities.
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: exempt
+    comment: All exposed sensors are primary values that change infrequently.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: >-
+      The station is the identity of this entry. Selecting another station always requires a separate entry.
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: The single fixed service device follows its config entry. It has no removable children.
+
+  # Platinum
+  async-dependency: done
+  inject-websession: done
+  strict-typing:
+    status: todo
+    comment: Check the config flow schemas with strict mypy on the minimum and current Home Assistant versions.
