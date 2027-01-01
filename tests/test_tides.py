@@ -1,24 +1,27 @@
 """Tide states and refresh actions through Home Assistant."""
 
+from datetime import timedelta
 from http import HTTPStatus
 import logging
+from pathlib import Path
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 
 from custom_components.hidrograficopt.const import CONF_PORT_ID, CONF_STATION_NAME, DOMAIN, HMAPI_BASE_URL
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_CLOSE, EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import update_coordinator
 from homeassistant.setup import async_setup_component
 
-from . import AiohttpClientMocker, MockConfigEntry  # noqa: TID251
+from . import AiohttpClientMocker, MockConfigEntry, async_fire_time_changed, async_mock_service  # noqa: TID251
 
 FORECAST_URL = f"{HMAPI_BASE_URL}/tidestation/"
 STATUS = "sensor.funchal_tide_status"
 HIGH_TIME = "sensor.funchal_next_high_tide_time"
+HIGH_HEIGHT = "sensor.funchal_next_high_tide_height"
 LOW_TIME = "sensor.funchal_next_low_tide_time"
 LOW_HEIGHT = "sensor.funchal_next_low_tide_height"
 
@@ -137,6 +140,29 @@ async def test_reload_reports_failure_and_recovers(
     assert sum("Fetching hidrograficopt data recovered" in record.message for record in caplog.records) == 1
 
 
+async def test_delayed_response_skips_tide_that_passed_while_fetching(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    forecast: list[dict[str, str | float]],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Determine the next tide using the time when the response arrives."""
+    aioclient_mock.clear_requests()
+    response = aioclient_mock.request("get", FORECAST_URL, json=forecast)
+
+    async def delayed_response(*args: object) -> object:
+        freezer.move_to("2026-07-12T11:01:00+00:00")
+        return response
+
+    response.side_effect = delayed_response
+    await hass.services.async_call(DOMAIN, "reload_data", blocking=True)
+    assert hass.states.get(HIGH_TIME).state == STATE_UNKNOWN
+    assert hass.states.get(HIGH_HEIGHT).state == STATE_UNKNOWN
+    assert hass.states.get(LOW_TIME).state == "2026-07-12T17:00:00+00:00"
+    assert hass.states.get(STATUS).state == "falling"
+
+
 async def test_malformed_tide_refresh_recovers(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -215,3 +241,129 @@ async def test_reload_refreshes_other_stations_when_one_fails(
     assert error.value.translation_placeholders == {"station": "Funchal"}
     assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
     assert hass.states.get("sensor.porto_tide_status").state == "falling"
+
+
+async def _listen_for_high_tide(hass: HomeAssistant, tmp_path: Path) -> list[ServiceCall]:
+    """Run a time automation against the current high tide sensor."""
+    hass.config.config_dir = str(tmp_path)
+    notifications = async_mock_service(hass, "persistent_notification", "create")
+    automation = {
+        "triggers": [{"trigger": "time", "at": HIGH_TIME}],
+        "actions": [{"action": "persistent_notification.create", "data": {"message": "High tide"}}],
+    }
+    assert await async_setup_component(hass, "automation", {"automation": [automation]})
+    await hass.async_block_till_done()
+    assert not notifications
+    return notifications
+
+
+async def test_tide_passes_between_polls(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Advance the local forecast at a tide without delaying the next API poll."""
+    freezer.move_to("2026-07-12T10:00:00+00:00")
+    aioclient_mock.get(
+        FORECAST_URL,
+        json=[
+            {"date": "2026-07-12 10:37:00", "height": 2.8, "tide": "PM"},
+            {"date": "2026-07-12 16:40:00", "height": 0.53, "tide": "BM"},
+            {"date": "2026-07-12 22:30:00", "height": 2.65, "tide": "PM"},
+        ],
+    )
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(STATUS).state == "rising"
+    assert hass.states.get(HIGH_HEIGHT).state == "2.8"
+
+    notifications = await _listen_for_high_tide(hass, tmp_path)
+
+    freezer.tick(timedelta(minutes=37))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert len(notifications) == 1
+    assert hass.states.get(STATUS).state == "falling"
+    assert hass.states.get(HIGH_TIME).state == "2026-07-12T22:30:00+00:00"
+    assert hass.states.get(HIGH_HEIGHT).state == "2.65"
+    assert hass.states.get(LOW_HEIGHT).state == "0.53"
+    assert aioclient_mock.call_count == 1
+
+    freezer.tick(timedelta(minutes=24))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert aioclient_mock.call_count == 2
+    assert len(notifications) == 1
+
+
+async def test_refresh_at_high_tide_preserves_time_trigger(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    init_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    forecast: list[dict[str, str | float]],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Fire the due automation once and publish the new forecast before returning."""
+    notifications = await _listen_for_high_tide(hass, tmp_path)
+    freezer.move_to("2026-07-12T10:59:59.900+00:00")
+    aioclient_mock.clear_requests()
+    forecast.append({"date": "2026-07-12 22:45:00", "height": 2.65, "tide": "PM"})
+    response = aioclient_mock.request("get", FORECAST_URL, json=forecast)
+
+    async def delayed_response(*args: object) -> object:
+        # The response is ready just before the event loop runs the due timers.
+        freezer.tick(timedelta(milliseconds=200))
+        hass.loop.call_soon(async_fire_time_changed, hass)
+        return response
+
+    response.side_effect = delayed_response
+    await hass.services.async_call(DOMAIN, "reload_data", blocking=True)
+    assert hass.states.get(HIGH_TIME).state == "2026-07-12T22:45:00+00:00"
+    await hass.async_block_till_done()
+    assert len(notifications) == 1
+    assert aioclient_mock.call_count == 1
+
+
+@pytest.mark.parametrize("event_type", [EVENT_HOMEASSISTANT_STOP, EVENT_HOMEASSISTANT_CLOSE])
+async def test_tide_does_not_advance_during_shutdown(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    event_type: str,
+) -> None:
+    """Do not publish a tide change while Home Assistant is stopping."""
+    assert hass.states.get(STATUS).state == "rising"
+    freezer.move_to("2026-07-12T10:59:59.900+00:00")
+
+    @callback
+    def cross_high_tide(_event: Event) -> None:
+        freezer.tick(timedelta(milliseconds=100))
+        async_fire_time_changed(hass)
+
+    hass.bus.async_listen_once(event_type, cross_high_tide)
+    await hass.async_stop(force=True)
+    assert hass.states.get(STATUS).state == "rising"
+
+
+async def test_local_tide_change_cannot_mask_an_outage(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Only a successful poll may restore availability."""
+    freezer.tick(timedelta(minutes=45))
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(FORECAST_URL, status=HTTPStatus.SERVICE_UNAVAILABLE)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(DOMAIN, "reload_data", blocking=True)
+    freezer.tick(timedelta(minutes=16))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
+    assert hass.states.get(HIGH_HEIGHT).state == STATE_UNAVAILABLE
+    assert aioclient_mock.call_count == 1

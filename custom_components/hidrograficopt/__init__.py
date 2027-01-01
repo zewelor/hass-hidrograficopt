@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION, Platform
+from homeassistant.core import HassJob
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -121,6 +122,8 @@ async def async_setup_entry(
         coordinator=coordinator,
     )
 
+    # Home Assistant shutdown does not unload config entries.
+    entry.async_on_unload(hass.async_add_shutdown_job(HassJob(coordinator.async_shutdown)))
     await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))

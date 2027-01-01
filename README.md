@@ -42,6 +42,8 @@ Custom Home Assistant integration for Portuguese tide data from Instituto Hidrog
 Existing entries keep their saved polling interval of 5–360 whole minutes.
 If the saved option is invalid, the integration uses 60 minutes and leaves the station and its history in place.
 
+At a predicted high or low tide, the sensors switch to the next event using the downloaded forecast. This does not trigger a network request.
+
 ## Time handling
 
 HMAPI tide predictions are published in Fuso 0 (UTC), without an explicit
@@ -69,6 +71,44 @@ If you request a response, the action returns `status: ok` and `results` keyed b
 Each result contains `status`, `entry_id`, `timestamp`, `duration_ms`, and `last_update_success`.
 Targets and extra fields are rejected before any station is refreshed.
 A refresh failure or the absence of a loaded station produces an action error.
+
+## Use cases and automation example
+
+Display the next high and low tides on a dashboard when planning a beach visit.
+To receive a notice at the predicted low tide, add this automation and replace the example sensor with yours.
+
+```yaml
+alias: Notify at predicted low tide
+triggers:
+  - trigger: time
+    at: sensor.funchal_next_low_tide_time
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Predicted low tide
+      message: The published Funchal forecast indicates low tide now.
+```
+
+To display the next high tide when the water starts rising, trigger on the direction changing. Replace both example entity IDs with yours.
+
+```yaml
+alias: Show the next high tide
+triggers:
+  - trigger: state
+    entity_id: sensor.funchal_tide_status
+    from: falling
+    to: rising
+conditions:
+  - condition: template
+    value_template: "{{ has_value('sensor.funchal_next_high_tide_time') }}"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: The tide is rising
+      message: >-
+        Next predicted high tide at
+        {{ as_local(as_datetime(states('sensor.funchal_next_high_tide_time'))).strftime('%H:%M') }}.
+```
 
 ## Data source
 

@@ -1,35 +1,49 @@
-from __future__ import annotations
+"""Verify UTC tide predictions across a local clock change."""
 
-from datetime import UTC, datetime
-from types import SimpleNamespace
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
-import pytest
+from freezegun.api import FrozenDateTimeFactory
 
-from custom_components.hidrograficopt.api import TideEvent, TideType
-from custom_components.hidrograficopt.const import CONF_PORT_ID, CONF_STATION_NAME
-from custom_components.hidrograficopt.coordinator.base import InstitutoHidrogrficoDataUpdateCoordinator
+from custom_components.hidrograficopt.const import DOMAIN, HMAPI_BASE_URL
+from homeassistant.const import STATE_UNKNOWN
+from homeassistant.core import HomeAssistant
+
+from . import AiohttpClientMocker, MockConfigEntry  # noqa: TID251
 
 
-@pytest.mark.asyncio
-async def test_update_data_keeps_hmapi_events_in_utc() -> None:
-    event = TideEvent(
-        time=datetime(2099, 7, 12, 18, 18, tzinfo=UTC),
-        height_m=0.53,
-        tide_type=TideType.LOW,
+async def test_predictions_at_repeated_local_hour(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Distinguish two tides displayed at the same clock time when DST ends."""
+    freezer.move_to("2026-10-25T00:00:00+00:00")
+    aioclient_mock.get(
+        f"{HMAPI_BASE_URL}/tidestation/",
+        json=[
+            {"date": "2026-10-25 01:30:00", "height": 0.53, "tide": "BM"},
+            {"date": "2026-10-25 00:30:00", "height": 2.8, "tide": "PM"},
+        ],
     )
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
 
-    class _StubClient:
-        async def async_get_tide_events(self, **kwargs: object) -> list[TideEvent]:
-            assert kwargs == {"port_id": 112, "period_days": 7}
-            return [event]
+    high = hass.states.get("sensor.funchal_next_high_tide_time").state
+    low = hass.states.get("sensor.funchal_next_low_tide_time").state
+    assert high == "2026-10-25T00:30:00+00:00"
+    assert low == "2026-10-25T01:30:00+00:00"
+    madeira = ZoneInfo("Atlantic/Madeira")
+    high_local = datetime.fromisoformat(high).astimezone(madeira)
+    low_local = datetime.fromisoformat(low).astimezone(madeira)
+    assert high_local.hour == low_local.hour == 1
+    assert high_local.utcoffset() == timedelta(hours=1)
+    assert low_local.utcoffset() == timedelta(0)
 
-    coordinator = InstitutoHidrogrficoDataUpdateCoordinator.__new__(InstitutoHidrogrficoDataUpdateCoordinator)
-    coordinator.config_entry = SimpleNamespace(
-        data={CONF_PORT_ID: 112, CONF_STATION_NAME: "Funchal"},
-        runtime_data=SimpleNamespace(client=_StubClient()),
-    )
-
-    data = await coordinator._async_update_data()  # noqa: SLF001
-
-    assert data["next_low"] == event
-    assert data["source_timezone"] == "UTC"
+    freezer.move_to("2026-10-25T01:15:00+00:00")
+    await hass.services.async_call(DOMAIN, "reload_data", blocking=True)
+    assert hass.states.get("sensor.funchal_next_high_tide_time").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.funchal_next_low_tide_time").state == low
+    assert hass.states.get("sensor.funchal_tide_status").state == "falling"
